@@ -363,7 +363,7 @@ function HistoryDrawer({ logs, onClose }) {
   );
 }
 
-export default function ServiceOrder({ user, onLogout, onAdmin, onReport, onInventory, notifBell  }) {
+export default function ServiceOrder({ user, onLogout, onAdmin, onReport, onInventory, onFloorMap, onFloorMapEditor, notifBell }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterState, setFilterState] = useState("ทั้งหมด");
@@ -548,8 +548,25 @@ export default function ServiceOrder({ user, onLogout, onAdmin, onReport, onInve
           }}>
             📋 รายงานการซ่อม
           </button>
+          {/* ปุ่มแผนผัง */}
+          {onFloorMap && (
+            <button onClick={onFloorMap} style={{
+              background: "#f0fdf4", border: "1.5px solid #86efac", borderRadius: 8,
+              padding: "6px 14px", fontSize: 13, cursor: "pointer", color: "#16a34a", fontWeight: 700,
+            }}>
+              🗺️ แผนผัง
+            </button>
+          )}
+          {/* ปุ่มแก้ไขแผนผัง — แสดงเฉพาะ role แอดมิน */}
+          {onFloorMapEditor && (
+            <button onClick={onFloorMapEditor} style={{
+              background: "#fef3c7", border: "1.5px solid #d97706", borderRadius: 8,
+              padding: "6px 14px", fontSize: 13, cursor: "pointer", color: "#92400e", fontWeight: 700,
+            }}>
+              ✏️ แก้ไขแผนผัง
+            </button>
+          )}
           {/* ปุ่ม Admin — แสดงเฉพาะ role แอดมิน */}
-          {notifBell}  
           {onAdmin && (
             <button onClick={onAdmin} style={{
               background: "#fef3c7", border: "1.5px solid #d97706", borderRadius: 8,
@@ -558,6 +575,8 @@ export default function ServiceOrder({ user, onLogout, onAdmin, onReport, onInve
               ⚙️ จัดการข้อมูล
             </button>
           )}
+          {/* กระดิ่งแจ้งเตือน */}
+          {notifBell}
           <div style={{
             background: "#f1f5f9", borderRadius: 8, padding: "6px 14px",
             fontSize: 13, color: "#1e293b", fontWeight: 600,

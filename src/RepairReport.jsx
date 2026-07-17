@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import RepairDocumentModal from "./RepairDocumentModal";
 
 const api = (path, options = {}) =>
   fetch(`http://localhost:3001${path}`, {
@@ -121,9 +122,10 @@ export default function RepairReport({ user, onBack }) {
   const [search, setSearch]     = useState("");
   const [filterType, setFilterType] = useState("ทั้งหมด");
   const [selected, setSelected] = useState(null);
-  const [checked, setChecked]   = useState(new Set()); // ID ที่ติ๊กเลือก
+  const [checked, setChecked]   = useState(new Set());
   const [deleteMode, setDeleteMode] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [showDocModal, setShowDocModal] = useState(false); // modal เอกสาร
 
   const fetchRecords = () => {
     setLoading(true);
@@ -213,10 +215,15 @@ export default function RepairReport({ user, onBack }) {
               background: "#fff5f5", border: "1.5px solid #fca5a5", borderRadius: 8,
               padding: "6px 14px", fontSize: 13, cursor: "pointer", color: "#dc2626", fontWeight: 700,
             }}>🗑️ ลบรายการ</button>
-            <button onClick={handlePrint} style={{
-              background: "#f0fdf4", border: "1.5px solid #16a34a", borderRadius: 8,
-              padding: "6px 14px", fontSize: 13, cursor: "pointer", color: "#16a34a", fontWeight: 700,
-            }}>🖨️ พิมพ์</button>
+            <button
+              onClick={() => setShowDocModal(true)}
+              title={checked.size ? `สร้างเอกสารจาก ${checked.size} รายการที่เลือก` : "สร้างเอกสารจากทุกรายการที่แสดง"}
+              style={{
+                background: "#f0fdf4", border: "1.5px solid #16a34a", borderRadius: 8,
+                padding: "6px 14px", fontSize: 13, cursor: "pointer", color: "#16a34a", fontWeight: 700,
+              }}>
+              📄 สร้างเอกสาร{checked.size > 0 ? ` (${checked.size})` : ''}
+            </button>
             <button onClick={onBack} style={{
               background: "#f1f5f9", border: "1.5px solid #e2e8f0", borderRadius: 8,
               padding: "6px 14px", fontSize: 13, cursor: "pointer", color: "#475569", fontWeight: 600,
@@ -375,6 +382,18 @@ export default function RepairReport({ user, onBack }) {
       </div>
 
       {selected && <DetailModal record={selected} onClose={() => setSelected(null)} />}
+
+      {/* Document Modal */}
+      {showDocModal && (
+        <RepairDocumentModal
+          records={
+            checked.size > 0
+              ? filtered.filter(r => checked.has(r.ID))
+              : filtered
+          }
+          onClose={() => setShowDocModal(false)}
+        />
+      )}
 
       <style>{`
         @media print {

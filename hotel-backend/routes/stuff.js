@@ -5,7 +5,6 @@ const path   = require('path');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { createNotification } = require('./notifications');
 
-
 const storage = multer.diskStorage({
   destination: 'uploads/stuff/',
   filename: (req, file, cb) => {
@@ -62,12 +61,15 @@ router.post('/', requireRole('แอดมิน'), upload.single('picture'), as
   const [exist] = await db.query('SELECT ID FROM stuff_to_maintenance WHERE ID = ?', [ID]);
   if (exist.length) return res.status(400).json({ error: `ID "${ID}" มีอยู่แล้ว กรุณาใช้ ID อื่น` });
   const picture = req.file ? `/uploads/stuff/${req.file.filename}` : '';
+  const safe_qty_new     = Math.max(0, parseInt(qty_new) || 0);
+  const safe_qty_used    = Math.max(0, parseInt(qty_used) || 0);
+  const safe_qty_damaged = Math.max(0, parseInt(qty_damaged) || 0);
   await db.query(
     `INSERT INTO stuff_to_maintenance
       (ID, Itemtype, \`Desc\`, Picture, Price, Place, State, Date_of_Buy, Date_of_Install, qty_new, qty_used, qty_damaged, urgency, deadline, ETC)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [ID, Itemtype, Desc, picture, Price || 0, Place, State || 'ok',
-     Date_of_Buy, Date_of_Install, qty_new || 0, qty_used || 0, qty_damaged || 0,
+     Date_of_Buy, Date_of_Install, safe_qty_new, safe_qty_used, safe_qty_damaged,
      urgency || 'medium', deadline || null, ETC || '']
   );
   res.status(201).json({ ok: true });
@@ -116,7 +118,7 @@ router.patch('/:id/state', uploadSupport.single('photo'), async (req, res) => {
   if (!canDo)
     return res.status(403).json({ error: `role "${role}" ไม่สามารถดำเนินการนี้ได้` });
 
-  const qty = parseInt(req.body.qty) || 0;
+  const qty = Math.max(0, parseInt(req.body.qty) || 0);
   // isSameState = ช่างแจ้งอะไหล่ที่ขาด (ส่ง state เดิมซ้ำ qty=0)
   // พนักงาน broken→broken = แจ้งซ่อมเพิ่ม ต้องผ่าน logic qty ปกติ
   const isSameState = current === state && role === 'ช่าง' && qty === 0;
@@ -133,11 +135,12 @@ router.patch('/:id/state', uploadSupport.single('photo'), async (req, res) => {
     // แจ้งซ่อม: ตรวจว่ามีของใช้ได้พอ
     const available = qty_new + qty_used;
     if (available <= 0) return res.status(400).json({ error: 'ไม่มีของที่ใช้ได้อยู่แล้ว' });
+    if (qty <= 0) return res.status(400).json({ error: 'กรุณาระบุจำนวนมากกว่า 0' });
     if (qty > available) return res.status(400).json({ error: `มีของที่ใช้ได้แค่ ${available} ชิ้น` });
     const fromNew = Math.min(qty, qty_new);
-    qty_new  -= fromNew;
-    qty_used -= (qty - fromNew);
-    qty_damaged += qty;
+    qty_new     = Math.max(0, qty_new  - fromNew);
+    qty_used    = Math.max(0, qty_used - (qty - fromNew));
+    qty_damaged = qty_damaged + qty;
 
   } else if (state === 'wait_for_repair') {
     // ช่างรับงาน: ไม่เปลี่ยน qty
@@ -145,17 +148,22 @@ router.patch('/:id/state', uploadSupport.single('photo'), async (req, res) => {
   } else if (state === 'ok') {
     // ซ่อมเสร็จ: หัก qty_damaged เพิ่ม qty_used
     if (qty_damaged <= 0) return res.status(400).json({ error: 'ไม่มีของที่รอซ่อมอยู่' });
+    if (qty <= 0) return res.status(400).json({ error: 'กรุณาระบุจำนวนมากกว่า 0' });
     if (qty > qty_damaged) return res.status(400).json({ error: `มีของที่รอซ่อมแค่ ${qty_damaged} ชิ้น` });
-    qty_damaged -= qty;
-    qty_used    += qty;
+    qty_damaged = Math.max(0, qty_damaged - qty);
+    qty_used    = qty_used + qty;
 
   } else if (state === 'need_replacement') {
     // ต้องซื้อใหม่: ย้าย qty_damaged ไป qty_scrapped
     if (qty_damaged <= 0) return res.status(400).json({ error: 'ไม่มีของที่รอซ่อมอยู่' });
-    const scrapQty = qty_damaged; // ย้ายทั้งหมด
     qty_damaged = 0;
     // qty_scrapped จะถูก update แยกถ้า column มีอยู่
   }
+
+  // กันเหนียวรอบสุดท้าย: ห้าม qty ใดๆ ติดลบเด็ดขาดก่อนเขียนลง DB
+  qty_new     = Math.max(0, qty_new);
+  qty_used    = Math.max(0, qty_used);
+  qty_damaged = Math.max(0, qty_damaged);
 
   // คำนวณ finalState
   let finalState;
@@ -253,6 +261,9 @@ router.patch('/:id/state', uploadSupport.single('photo'), async (req, res) => {
 router.put('/:id', requireRole('แอดมิน'), upload.single('picture'), async (req, res) => {
   const { Itemtype, Desc, Price, Place, State, Date_of_Buy, Date_of_Install, qty_new, qty_used, qty_damaged, urgency, deadline, ETC } = req.body;
   const picture = req.file ? `/uploads/stuff/${req.file.filename}` : req.body.Picture;
+  const safe_qty_new     = Math.max(0, parseInt(qty_new) || 0);
+  const safe_qty_used    = Math.max(0, parseInt(qty_used) || 0);
+  const safe_qty_damaged = Math.max(0, parseInt(qty_damaged) || 0);
   await db.query(
     `UPDATE stuff_to_maintenance
      SET Itemtype=?, \`Desc\`=?, Picture=?, Price=?, Place=?, State=?,
@@ -260,7 +271,7 @@ router.put('/:id', requireRole('แอดมิน'), upload.single('picture'), 
          urgency=?, deadline=?, ETC=?
      WHERE ID=?`,
     [Itemtype, Desc, picture, Price, Place, State, Date_of_Buy, Date_of_Install,
-     qty_new || 0, qty_used || 0, qty_damaged || 0,
+     safe_qty_new, safe_qty_used, safe_qty_damaged,
      urgency || 'medium', deadline || null, ETC, req.params.id]
   );
   res.json({ ok: true });

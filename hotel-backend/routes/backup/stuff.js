@@ -3,6 +3,8 @@ const db     = require('../db');
 const multer = require('multer');
 const path   = require('path');
 const { verifyToken, requireRole } = require('../middleware/auth');
+const { createNotification } = require('./notifications');
+
 
 const storage = multer.diskStorage({
   destination: 'uploads/stuff/',
@@ -223,6 +225,25 @@ router.patch('/:id/state', uploadSupport.single('photo'), async (req, res) => {
     );
   } catch (e) {
     console.error('support log error:', e.message);
+  }
+
+  // ── ส่ง notification ให้ช่างและแอดมิน ──────────────────────
+  try {
+    if (state === 'broken') {
+      const [targets] = await db.query(
+        "SELECT id FROM users WHERE role IN ('ช่าง', 'แอดมิน')"
+      );
+      const targetIds = targets.map(u => u.id);
+      await createNotification(db, {
+        userIds:  targetIds,
+        type:     'new_repair',
+        stuffId:  id,
+        title:    `🔧 งานซ่อมใหม่: ${Desc}`,
+        body:     `${Place} — แจ้งโดย ${req.user.username} จำนวน ${qty} ชิ้น`,
+      });
+    }
+  } catch (e) {
+    console.error('notification error:', e.message);
   }
 
   res.json({ ok: true, from: current, to: finalState, newState: finalState, qty_new, qty_used, qty_damaged });

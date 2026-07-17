@@ -4,6 +4,8 @@ import ServiceOrder from "./ServiceOrder";
 import AdminPanel from "./AdminPanel";
 import RepairReport from "./RepairReport";
 import InventoryList from "./InventoryList";
+import FloorMap from "./FloorMap";
+import FloorMapEditor from "./FloorMapEditor";
 import { useNotifications } from "./hooks/useNotifications";
 import { useToast } from "./components/ToastContainer";
 import ToastContainer from "./components/ToastContainer";
@@ -23,10 +25,10 @@ export default function App() {
   const [user, setUser] = useState(getUserFromToken);
   const [page, setPage] = useState("main");
 
-  // Toast
+  // Toast (popup มุมขวาล่างแบบ facebook)
   const { toasts, addToast, removeToast } = useToast();
 
-  // Notifications (ส่ง addToast เข้าไปด้วย)
+  // Notifications (polling + push), ส่ง addToast เข้าไปเพื่อยิง toast เมื่อมีแจ้งเตือนใหม่
   const notif = useNotifications(user, addToast);
 
   const handleLogout = () => {
@@ -53,18 +55,29 @@ export default function App() {
 
   return (
     <>
-      {/* Toast ลอยมุมขวาล่าง */}
+      {/* Toast ลอยมุมขวาล่าง — แสดงได้ทุกหน้า */}
       <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       {page === "admin" && user.role === "แอดมิน" && (
         <AdminPanel user={user} onBack={() => setPage("main")} />
       )}
+
       {page === "report" && (
         <RepairReport user={user} onBack={() => setPage("main")} />
       )}
+
       {page === "inventory" && (
         <InventoryList user={user} onBack={() => setPage("main")} />
       )}
+
+      {page === "floormap" && (
+        <FloorMap user={user} onBack={() => setPage("main")} />
+      )}
+
+      {page === "floormapeditor" && user.role === "แอดมิน" && (
+        <FloorMapEditor onBack={() => setPage("main")} />
+      )}
+
       {page === "main" && (
         <ServiceOrder
           user={user}
@@ -72,6 +85,8 @@ export default function App() {
           onAdmin={user.role === "แอดมิน" ? () => setPage("admin") : null}
           onReport={() => setPage("report")}
           onInventory={() => setPage("inventory")}
+          onFloorMap={() => setPage("floormap")}
+          onFloorMapEditor={user.role === "แอดมิน" ? () => setPage("floormapeditor") : null}
           notifBell={notifBell}
         />
       )}

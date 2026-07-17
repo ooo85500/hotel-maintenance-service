@@ -6,7 +6,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-
+hotel-backend/.env
+hotel-backend/uploads/
 node_modules
 dist
 dist-ssr
